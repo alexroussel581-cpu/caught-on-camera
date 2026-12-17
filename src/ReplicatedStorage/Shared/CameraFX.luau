@@ -159,7 +159,7 @@ local function buildPost()
 	parts.bloom = make("BloomEffect", { Name = "MapFX_Bloom", Intensity = 1.1, Size = 36, Threshold = 0.92 }, Lighting)
 	local cata = (player:GetAttribute("PendingMap") == "map02") -- Catacombes : calcaire ocre, lumiere chaude des lampes
 	parts.cc = make("ColorCorrectionEffect", { Name = "MapFX_Grade", Brightness = -0.02, Contrast = cata and 0.22 or 0.26, Saturation = cata and -0.08 or -0.4, TintColor = cata and Color3.fromRGB(255, 238, 212) or Color3.fromRGB(218, 230, 236) }, Lighting)
-	parts.dof = make("DepthOfFieldEffect", { Name = "MapFX_Focus", FarIntensity = 0.32, NearIntensity = 0.2, FocusDistance = 20, InFocusRadius = 16 }, Lighting)
+	parts.dof = make("DepthOfFieldEffect", { Name = "MapFX_Focus", FarIntensity = 0.32, NearIntensity = 0, FocusDistance = 20, InFocusRadius = 16 }, Lighting)
 	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atm then
 		saved.atm = { Density = atm.Density, Haze = atm.Haze, Color = atm.Color, Decay = atm.Decay, Glare = atm.Glare, Offset = atm.Offset }
@@ -260,7 +260,8 @@ local function step(dt)
 		parts.dof.FocusDistance = focus
 		parts.dof.InFocusRadius = math.clamp(focus * 0.8, 6, 30) * (1 - 0.85 * refocus) / zoomShown ^ 0.4
 		parts.dof.FarIntensity = math.clamp(0.32 + 0.5 * refocus + 0.08 * (zoomShown - 1), 0, 1)
-		parts.dof.NearIntensity = math.clamp(0.2 + 0.6 * refocus, 0, 1)
+		-- les murs proches restent nets (sinon ils paraissent gris et sans texture) ; flou proche seulement pendant la mise au point du zoom
+		parts.dof.NearIntensity = math.clamp(0.5 * refocus, 0, 1)
 	end
 	-- 3) grain et petites variations d'exposition
 	if parts.grain then
