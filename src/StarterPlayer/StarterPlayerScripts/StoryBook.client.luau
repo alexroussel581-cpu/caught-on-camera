@@ -254,8 +254,19 @@ draw = function()
 	nav.next.Visible = mode == "story" and index < #STORIES
 	nav.num.Text = "— " .. (mode == "story" and index or (index .. "·")) .. " —"
 end
-nav.prev = new("TextButton", { ZIndex = 8, Position = UDim2.fromOffset(52, 590), Size = UDim2.fromOffset(60, 40), BackgroundTransparency = 1, Text = "←", Font = Enum.Font.Garamond, TextSize = 40, TextColor3 = INK2 }, cover)
-nav.next = new("TextButton", { ZIndex = 8, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, 590), Size = UDim2.fromOffset(60, 40), BackgroundTransparency = 1, Text = "→", Font = Enum.Font.Garamond, TextSize = 40, TextColor3 = INK2 }, cover)
+nav.prev = new("TextButton", { ZIndex = 8, Position = UDim2.fromOffset(38, 572), Size = UDim2.fromOffset(100, 64), BackgroundTransparency = 1, Text = "←", Font = Enum.Font.GothamBold, TextSize = 62, TextColor3 = INK }, cover)
+nav.next = new("TextButton", { ZIndex = 8, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -38, 0, 572), Size = UDim2.fromOffset(100, 64), BackgroundTransparency = 1, Text = "→", Font = Enum.Font.GothamBold, TextSize = 62, TextColor3 = INK }, cover)
+for _, b in ipairs({ nav.prev, nav.next }) do
+	b.MouseEnter:Connect(function() TweenService:Create(b, TweenInfo.new(0.12), { TextColor3 = RED, TextSize = 70 }):Play() end)
+	b.MouseLeave:Connect(function() TweenService:Create(b, TweenInfo.new(0.12), { TextColor3 = INK, TextSize = 62 }):Play() end)
+end
+-- marque-page rouge en haut a droite : fermer le livre pour voir le lobby
+local closeBtn = new("TextButton", { ZIndex = 12, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(1, -80, 0, -8), Size = UDim2.fromOffset(52, 92), BackgroundColor3 = Color3.fromRGB(120, 18, 16),
+	BorderSizePixel = 0, Text = "X", Font = Enum.Font.GothamBold, TextSize = 26, TextColor3 = Color3.fromRGB(240, 225, 200), TextYAlignment = Enum.TextYAlignment.Bottom, AutoButtonColor = false }, cover)
+new("UIPadding", { PaddingBottom = UDim.new(0, 14) }, closeBtn)
+new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 150, 150)) }, closeBtn)
+closeBtn.MouseEnter:Connect(function() TweenService:Create(closeBtn, TweenInfo.new(0.12), { Size = UDim2.fromOffset(52, 104) }):Play() end)
+closeBtn.MouseLeave:Connect(function() TweenService:Create(closeBtn, TweenInfo.new(0.12), { Size = UDim2.fromOffset(52, 92) }):Play() end)
 nav.num = new("TextLabel", { ZIndex = 8, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.75, 0, 0, 596), Size = UDim2.fromOffset(120, 30), BackgroundTransparency = 1, Font = Enum.Font.Garamond, TextSize = 18, TextColor3 = INK2 }, cover)
 
 ---------------------------------------------------------------- tourner la page
@@ -290,7 +301,7 @@ end
 nav.prev.MouseButton1Click:Connect(function() if index > 1 then flip(-1, function() index -= 1; draw() end) end end)
 nav.next.MouseButton1Click:Connect(function() if index < #STORIES then flip(1, function() index += 1; draw() end) end end)
 UIS.InputBegan:Connect(function(i, gp)
-	if gp or not gui.Enabled or mode ~= "story" then return end
+	if gp or not holder.Visible or mode ~= "story" then return end
 	if i.KeyCode == Enum.KeyCode.Right and index < #STORIES then flip(1, function() index += 1; draw() end)
 	elseif i.KeyCode == Enum.KeyCode.Left and index > 1 then flip(-1, function() index -= 1; draw() end) end
 end)
@@ -305,16 +316,44 @@ holder.InputEnded:Connect(function(i)
 end)
 
 ---------------------------------------------------------------- visibilite : seulement au lobby, hors party
+-- livre ferme : un petit livre en bas de l'ecran pour le rouvrir
+local closed, shown = false, false
+local mini = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(250, 70), BackgroundColor3 = Color3.fromRGB(58, 34, 22),
+	BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, gui)
+corner(mini, 8)
+new("UIStroke", { Color = Color3.fromRGB(25, 14, 9), Thickness = 3 }, mini)
+new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 235, 220), Color3.fromRGB(150, 120, 105)) }, mini)
+new("Frame", { Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 1, -16), BackgroundTransparency = 1 }, mini)
+local frameLine = new("UIStroke", { Color = Color3.fromRGB(196, 160, 90), Thickness = 1.5, Transparency = 0.3 }, mini:GetChildren()[#mini:GetChildren()])
+local miniTxt = new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.Fondamento, TextSize = 28, TextColor3 = Color3.fromRGB(214, 178, 100) }, mini)
+local function setMini() miniTxt.Text = L() == "fr" and "Le livre des histoires" or "The book of stories" end
+setMini()
+
+local OPEN_POS, DOWN_POS = UDim2.new(0.58, 0, 0.53, 0), UDim2.new(0.5, 0, 1.75, 0)
 local function refreshVisible()
-	local show = player:GetAttribute("InMap") == nil and state.mine == nil
-	if show and not gui.Enabled then
-		gui.Enabled = true
-		holder.Position = UDim2.new(0.58, 0, 0.6, 0); holder.Rotation = 1.5
-		TweenService:Create(holder, TweenInfo.new(0.5, Enum.EasingStyle.Quart), { Position = UDim2.new(0.58, 0, 0.53, 0), Rotation = 0 }):Play()
-	elseif not show then
-		gui.Enabled = false
+	local lobby = player:GetAttribute("InMap") == nil and state.mine == nil
+	gui.Enabled = lobby
+	mini.Visible = lobby and closed and not shown
+	local show = lobby and not closed
+	if show and not shown then
+		shown = true; holder.Visible = true; mini.Visible = false
+		holder.Position = DOWN_POS; holder.Rotation = 7
+		TweenService:Create(holder, TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = OPEN_POS, Rotation = 0 }):Play()
+	elseif not show and shown then
+		shown = false
+		if lobby then
+			local tw = TweenService:Create(holder, TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Position = DOWN_POS, Rotation = -7 })
+			tw:Play(); tw.Completed:Wait()
+			if not shown then holder.Visible = false; mini.Visible = closed and gui.Enabled end
+		else
+			holder.Visible = false
+		end
 	end
 end
+closeBtn.MouseButton1Click:Connect(function() sound(SND_PAGE, 0.5); closed = true; refreshVisible() end)
+mini.MouseButton1Click:Connect(function() sound(SND_PAGE, 0.5); closed = false; refreshVisible() end)
+mini.MouseEnter:Connect(function() TweenService:Create(mini, TweenInfo.new(0.12), { Position = UDim2.new(0.5, 0, 1, -30) }):Play() end)
+mini.MouseLeave:Connect(function() TweenService:Create(mini, TweenInfo.new(0.12), { Position = UDim2.new(0.5, 0, 1, -22) }):Play() end)
 PartyUpdate.OnClientEvent:Connect(function(list, mine)
 	state.parties = list or {}
 	local was = state.mine
@@ -324,8 +363,8 @@ PartyUpdate.OnClientEvent:Connect(function(list, mine)
 	refreshVisible()
 end)
 player:GetAttributeChangedSignal("InMap"):Connect(refreshVisible)
-player:GetAttributeChangedSignal("Lang"):Connect(function() draw() end)
-gui.Enabled = false
+player:GetAttributeChangedSignal("Lang"):Connect(function() draw(); setMini() end)
+holder.Visible = false
 draw()
 refreshVisible()
 task.delay(1, function() PartyRequest:FireServer("Sync") end)
