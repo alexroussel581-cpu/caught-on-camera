@@ -18,7 +18,7 @@ local ev = RS:FindFirstChild("FacelessEvent") or Instance.new("RemoteEvent")
 ev.Name = "FacelessEvent"; ev.Parent = RS
 
 local CFG = {
-	spawnDelay = 45,      -- secondes avant son apparition
+	spawnDelay = 120,     -- au plus tard ; il vient des que la 1re cassette est ramassee
 	walk = 6, chase = 15, burst = 21,
 	hear = 42,            -- un joueur qui court s'entend de loin
 	see = 34,             -- vu en ligne directe
@@ -376,7 +376,16 @@ local function moveTo(mon, target, retry)
 end
 
 local function run(map)
-	task.wait(workspace:GetAttribute("FacelessSpawnDelay") or CFG.spawnDelay)   -- attribut de test pour le faire venir plus vite
+	-- il se reveille quand on touche aux cassettes (ou au bout d'un moment)
+	local limit = workspace:GetAttribute("FacelessSpawnDelay") or CFG.spawnDelay   -- attribut de test
+	local t0 = os.clock()
+	while map.Parent and os.clock() - t0 < limit and (map:GetAttribute("Tapes") or 0) < 1 do task.wait(0.5) end
+	if not map.Parent then return end
+	-- presages : hurlement lointain, grondement, lampes qui faiblissent, puis il arrive
+	for _, p in ipairs(Players:GetPlayers()) do
+		if tostring(p:GetAttribute("InMap")) == map.Name:sub(5) then ev:FireClient(p, "Omen") end
+	end
+	task.wait(9)
 	if not map.Parent then return end
 	local list = cells(map)
 	if #list == 0 then return end
@@ -430,13 +439,16 @@ local function run(map)
 		local dt = task.wait(0.15)
 		if mon.state ~= "kill" and not workspace:GetAttribute("FacelessBlind") then
 			local ps2 = playersIn(map)
+			-- plus on avance (cassettes trouvees), plus il est rapide et a l'ecoute
+			local k = map:GetAttribute("Tapes") or 0
+			local HEAR, CHASE, BURST, WALK = CFG.hear + k * 4, CFG.chase + k * 0.8, CFG.burst + k * 0.8, CFG.walk + k * 0.4
 			local eye = (m:FindFirstChild("Head") or mon.hrp).Position
 			local tgt, td = nil, math.huge
 			for _, v in ipairs(ps2) do
 				local d = (v.hrp.Position - mon.hrp.Position).Magnitude
 				local spd = Vector3.new(v.hrp.AssemblyLinearVelocity.X, 0, v.hrp.AssemblyLinearVelocity.Z).Magnitude
 				local seen = d < CFG.see and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0))
-				local heard = (spd > 13 and d < CFG.hear) or d < CFG.near
+				local heard = (spd > 13 and d < HEAR) or d < CFG.near
 				if (seen or heard) and d < td then tgt, td = v, d end
 			end
 			if tgt then
@@ -456,11 +468,11 @@ local function run(map)
 					jerk -= dt
 					if jerk <= 0 then
 						jerk = math.random(6, 14) / 10
-						mon.hum.WalkSpeed = (math.random() < 0.2) and 0 or ((math.random() < 0.35) and CFG.burst or CFG.chase)
+						mon.hum.WalkSpeed = (math.random() < 0.2) and 0 or ((math.random() < 0.35) and BURST or CHASE)
 					end
 				end
 			elseif mon.state == "wander" then
-				mon.hum.WalkSpeed = CFG.walk
+				mon.hum.WalkSpeed = WALK
 				if not mon.waypoints or not mon.wi or mon.wi > #mon.waypoints then
 					local near = {}
 					for _, c in ipairs(list) do if (c - mon.hrp.Position).Magnitude < 70 then near[#near + 1] = c end end

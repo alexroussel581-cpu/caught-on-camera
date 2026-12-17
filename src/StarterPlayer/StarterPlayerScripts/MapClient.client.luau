@@ -336,11 +336,12 @@ local function setupFlashlight()
 			local d = hit and (hit.Position - c.CFrame.Position).Magnitude or 30
 			local f = math.clamp((d - 2) / 16, 0.15, 1)
 			flashFactor = flashFactor + (f - flashFactor) * 0.2
-			if flashLight then flashLight.Brightness = 0.85 * flashFactor end
+			local mul = player:GetAttribute("FlashMul") or 1   -- presages du monstre : la lampe faiblit
+			if flashLight then flashLight.Brightness = 0.85 * flashFactor * mul end
 			for _, l in ipairs(flashExtra) do
 				local base = l:GetAttribute("Base")
 				if not base then base = l.Brightness; l:SetAttribute("Base", base) end
-				l.Brightness = base * (0.45 + 0.55 * flashFactor)
+				l.Brightness = base * (0.45 + 0.55 * flashFactor) * mul
 			end
 		end
 	end)
