@@ -1,0 +1,11 @@
+{
+  "name": "caught-on-camera",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": { "$path": "src/ServerScriptService" },
+    "ServerStorage": { "$path": "src/ServerStorage" },
+    "ReplicatedStorage": { "$path": "src/ReplicatedStorage" },
+    "ReplicatedFirst": { "$path": "src/ReplicatedFirst" },
+    "StarterPlayer": { "$path": "src/StarterPlayer" }
+  }
+}

@@ -1,0 +1,6 @@
+-- IDs Roblox des decalques de salete (publies via Forge GUI)
+return {
+	D_Blood = 73645534057085, D_BloodTrail = 86030916927574, D_CeilStain = 88726223919828, D_Crack = 129720313273945,
+	D_Dirt = 104882737563509, D_Mold = 128110875892830, D_Mold2 = 99743982993674, D_Peel = 100042367447072,
+	D_Soot = 103604799013893, D_Streak = 76750296849487, D_Streak2 = 135505882773471,
+}
