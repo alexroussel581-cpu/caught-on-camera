@@ -541,6 +541,7 @@ function build()
 		if state.mine then return end
 		showPage(currentPage == "browse" and nil or "browse")
 	end)
+	ui.btnCreate.Visible = false; ui.btnJoin.Visible = false -- remplaces par le livre des histoires (StoryBook)
 	ui.btnSettings = makeButton(menu, T("btn_settings"), { Size = UDim2.fromOffset(280, 44), LayoutOrder = 3, TextSize = 15 }, function()
 		showPage(currentPage == "settings" and nil or "settings")
 	end)
@@ -920,8 +921,8 @@ function build()
 		ui.mapName.TextColor3 = DIFF_COLOR[map.difficulty] or C.text
 		ui.mapSoon.Text = map.available and T("map_ready") or T("map_soon")
 		ui.mapSoon.TextColor3 = map.available and C.green or C.gold
-		ui.mapPrev.Visible = amHost
-		ui.mapNext.Visible = amHost
+		ui.mapPrev.Visible = false -- l'histoire se choisit dans le livre (StoryBook)
+		ui.mapNext.Visible = false
 
 		for _, c in ipairs(ui.slots:GetChildren()) do
 			if c:IsA("Frame") then c:Destroy() end
@@ -1153,8 +1154,8 @@ end
 
 function applyState()
 	local mine = state.mine
-	if ui.btnCreate then ui.btnCreate.Visible = mine == nil end
-	if ui.btnJoin then ui.btnJoin.Visible = mine == nil end
+	if ui.btnCreate then ui.btnCreate.Visible = false end -- le livre (StoryBook) remplace ces boutons
+	if ui.btnJoin then ui.btnJoin.Visible = false end
 	if not ui.showPage then return end
 	if mine then
 		ui.renderParty()

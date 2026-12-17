@@ -179,12 +179,12 @@ local function sprintStep(dt)
 	local sprinting = sprintHeld and moving and not exhausted and stamina > 0 and baseSpeed ~= nil and hum.WalkSpeed > 0
 	if sprinting then
 		hum.WalkSpeed = RUN_SPEED
-		stamina = math.max(0, stamina - dt / (player:GetAttribute("Own_Stamina") and 9 or 6))   -- baskets de course (boutique)
+		stamina = math.max(0, stamina - dt / 6)
 		lastSprint = os.clock()
 		if stamina <= 0 then exhausted = true end
 	else
 		if baseSpeed and hum.WalkSpeed == RUN_SPEED then hum.WalkSpeed = baseSpeed end
-		if os.clock() - lastSprint > 1.2 then stamina = math.min(1, stamina + dt / (moving and 8 or 5) * (player:GetAttribute("Own_Stamina") and 1.4 or 1)) end
+		if os.clock() - lastSprint > 1.2 then stamina = math.min(1, stamina + dt / (moving and 8 or 5)) end
 		if exhausted and stamina > 0.35 then exhausted = false end
 	end
 	player:SetAttribute("Sprinting", sprinting)
@@ -336,7 +336,7 @@ local function setupFlashlight()
 			local d = hit and (hit.Position - c.CFrame.Position).Magnitude or 30
 			local f = math.clamp((d - 2) / 16, 0.15, 1)
 			flashFactor = flashFactor + (f - flashFactor) * 0.2
-			local mul = (player:GetAttribute("FlashMul") or 1) * (player:GetAttribute("FlashGear") or 1)   -- presages du monstre / batterie, lampe halogene (Equipment)
+			local mul = player:GetAttribute("FlashMul") or 1   -- presages du monstre : la lampe faiblit
 			if flashLight then flashLight.Brightness = 0.85 * flashFactor * mul end
 			for _, l in ipairs(flashExtra) do
 				local base = l:GetAttribute("Base")

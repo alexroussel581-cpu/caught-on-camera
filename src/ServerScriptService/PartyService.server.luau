@@ -380,7 +380,7 @@ function handlers.Create(player, data)
 		members = { player.UserId },
 		maxSize = sanitizeSize(data.maxSize),
 		visibility = sanitizeVisibility(data.visibility),
-		mapId = MapConfig.Default,
+		mapId = (type(data.mapId) == "string" and MapConfig.get(data.mapId) and MapConfig.get(data.mapId).available) and data.mapId or MapConfig.Default, -- histoire choisie dans le livre
 		banned = {},
 		starting = false,
 		startAt = nil,

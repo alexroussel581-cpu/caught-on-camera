@@ -8,10 +8,10 @@ MapConfig.MinPlayers = 1
 MapConfig.MaxPlayers = 10
 MapConfig.DefaultPlayers = 4
 
-MapConfig.Default = "map01"
+MapConfig.Default = "map02"
 
 MapConfig.Maps = {
-	{ id = "map01", name = "Map 01", names = { en = "Saint Aldric Hospital", fr = "Hôpital Saint-Aldric" }, difficulty = "easy", available = true },
+	{ id = "map01", name = "Map 01", names = { en = "Saint Aldric Hospital", fr = "Hôpital Saint-Aldric" }, difficulty = "easy", available = false }, -- hopital : garde pour plus tard, cache du livre,
 	{ id = "map02", name = "Map 02", names = { en = "The Catacombs", fr = "Les Catacombes" }, difficulty = "medium", available = true },
 	{ id = "map03", name = "Map 03", difficulty = "hard", available = false },
 }
