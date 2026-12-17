@@ -159,7 +159,7 @@ local function stop()
 end
 
 local function refresh()
-	if player:GetAttribute("InMap") ~= nil and player:GetAttribute("PendingMap") == MAP_ID then
+	if player:GetAttribute("InMap") ~= nil and player:GetAttribute("PendingMap") == MAP_ID and not player:GetAttribute("Intro") then -- pas pendant l'intro (chambre)
 		start()
 	else
 		stop()
@@ -167,4 +167,5 @@ local function refresh()
 end
 player:GetAttributeChangedSignal("InMap"):Connect(refresh)
 player:GetAttributeChangedSignal("PendingMap"):Connect(refresh)
+player:GetAttributeChangedSignal("Intro"):Connect(refresh)
 refresh()

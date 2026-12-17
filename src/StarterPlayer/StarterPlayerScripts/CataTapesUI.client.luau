@@ -86,7 +86,12 @@ local function inCata() return player:GetAttribute("InMap") ~= nil and player:Ge
 player:GetAttributeChangedSignal("InMap"):Connect(function()
 	if inCata() then
 		build(); setCount(0, 5)
-		task.delay(7, function() if inCata() then show(T("goal"), 5) end end)
+		task.spawn(function()
+			task.wait(1)
+			while player:GetAttribute("Intro") do task.wait(0.25) end -- apres l'intro de la chambre
+			task.wait(6)
+			if inCata() then show(T("goal"), 5) end
+		end)
 	elseif gui then
 		gui:Destroy(); gui = nil; counter = nil; sub = nil
 	end
