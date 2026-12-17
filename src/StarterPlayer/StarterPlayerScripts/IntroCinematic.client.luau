@@ -25,13 +25,14 @@ local TXT = {
 		sms = "T'ES REVEILLE ?\nRAPPELLE MOI\nC URGENT",
 		call = "APPEL\n%s",
 		lines = {
-			{ "Allô ? … Ouais, ouais, c'est moi. Désolé, je sais quelle heure il est.", 0.2 },
-			{ "Écoute. Léa a trouvé l'entrée. Le trou dans le tunnel de la Petite Ceinture, celui dont tout le monde parle.", 0.6 },
-			{ "Il paraît qu'ils vont le murer la semaine prochaine. Si on y va pas cette nuit, c'est fini.", 0.6 },
-			{ "Prends le caméscope. Et des piles. On se retrouve au pont, rue d'Alésia, à une heure et demie.", 0.8 },
-			{ "… Et dis rien à personne, d'accord ?", 1.2 },
+			{ "Allô ? … Ouais, ouais, c'est moi. Désolé, je sais quelle heure il est.", 0.0 },
+			{ "Écoute. Léa a trouvé l'entrée. Le trou dans le tunnel de la Petite Ceinture, celui dont tout le monde parle.", 4.7 },
+			{ "Il paraît qu'ils vont le murer la semaine prochaine. Si on y va pas cette nuit, c'est fini.", 10.45 },
+			{ "Prends le caméscope. Et des piles. On se retrouve au pont, rue d'Alésia, à une heure et demie.", 14.5 },
+			{ "… Et dis rien à personne, d'accord ?", 19.15 },
 		},
-		place = "Ancienne voie de la Petite Ceinture — 01:47",
+		callId = "CALL_FR", callLen = 21.0,
+		place = "Ancienne voie de la Petite Ceinture — 02:47",
 		skip = "Maintenir pour passer",
 	},
 	en = {
@@ -39,13 +40,14 @@ local TXT = {
 		sms = "U AWAKE?\nCALL ME BACK\nITS URGENT",
 		call = "CALLING\n%s",
 		lines = {
-			{ "Hello? … Yeah, yeah, it's me. Sorry, I know what time it is.", 0.2 },
-			{ "Listen. Léa found the way in. The hole in the old railway tunnel, the one everybody's talking about.", 0.6 },
-			{ "They're bricking it up next week. If we don't go tonight, it's over.", 0.6 },
-			{ "Bring the camcorder. And batteries. Meet us at the bridge on Rue d'Alésia, half past one.", 0.8 },
-			{ "… And don't tell anyone, okay?", 1.2 },
+			{ "Hello? … Yeah, yeah, it's me. Sorry, I know what time it is.", 0.0 },
+			{ "Listen. Léa found the way in. The hole in the old railway tunnel, the one everybody's talking about.", 5.4 },
+			{ "They're bricking it up next week. If we don't go tonight, it's over.", 12.15 },
+			{ "Bring the camcorder. And batteries. Meet us at the bridge on Rue d'Alésia, half past one.", 16.55 },
+			{ "… And don't tell anyone, okay?", 22.15 },
 		},
-		place = "Old Petite Ceinture railway — 1:47 AM",
+		callId = "CALL_EN", callLen = 24.5,
+		place = "Old Petite Ceinture railway — 2:47 AM",
 		skip = "Hold to skip",
 	},
 }
@@ -72,6 +74,7 @@ local gui, black, caption, sub, skipLbl, skipBar
 local room, cam, playing, skipped = nil, nil, false, false
 local shot = CFrame.new()                 -- plan courant (la camera le suit, avec un leger souffle)
 local hidden = {}
+local savedExposure
 local phoneGui, phoneTxt, phoneLight
 
 local function hideOthers()
@@ -166,8 +169,8 @@ local function buildRoom()
 	-- lampe de bureau
 	local lamp = Instance.new("Part"); lamp.Anchored = true; lamp.CanCollide = false; lamp.CanQuery = false; lamp.Transparency = 1; lamp.Size = Vector3.one * 0.1
 	lamp.CFrame = CFrame.lookAt(P("LGT_LAMP"), ORIGIN + Vector3.new(0.2, 2.7, 3.0)); lamp.Parent = room
-	local sl = Instance.new("SpotLight"); sl.Face = Enum.NormalId.Front; sl.Color = Color3.fromRGB(255, 196, 140); sl.Brightness = 2.2; sl.Range = 14; sl.Angle = 95; sl.Shadows = true; sl.Parent = lamp
-	local fill = Instance.new("PointLight"); fill.Color = Color3.fromRGB(255, 190, 140); fill.Brightness = 0.25; fill.Range = 16; fill.Shadows = false; fill.Parent = lamp
+	local sl = Instance.new("SpotLight"); sl.Face = Enum.NormalId.Front; sl.Color = Color3.fromRGB(255, 196, 140); sl.Brightness = 5; sl.Range = 16; sl.Angle = 110; sl.Shadows = true; sl.Parent = lamp
+	local fill = Instance.new("PointLight"); fill.Color = Color3.fromRGB(255, 190, 140); fill.Brightness = 0.7; fill.Range = 20; fill.Shadows = false; fill.Parent = lamp
 	-- reverbere dehors (sodium) + pluie qui tombe dans sa lumiere
 	local st = Instance.new("Part"); st.Anchored = true; st.CanCollide = false; st.CanQuery = false; st.Transparency = 1; st.Size = Vector3.new(4, 0.2, 2)
 	st.CFrame = CFrame.lookAt(P("LGT_STREET"), P("CAM_A")); st.Parent = room
@@ -190,27 +193,8 @@ local function buildRoom()
 	end)
 end
 
----------------------------------------------------------------- voix (synthese) filtree comme un haut-parleur de telephone
-local voiceOut
-local function voice(text, voiceId)
-	local ok, tts = pcall(function() return Instance.new("AudioTextToSpeech") end)
-	if not ok then return 2 + #text * 0.055 end
-	tts.Text = text; tts.VoiceId = voiceId or "1"; tts.Speed = 1.04; tts.Volume = 1.6
-	local eq = Instance.new("AudioEqualizer"); eq.LowGain = -30; eq.MidGain = 4; eq.HighGain = -18
-	pcall(function() eq.MidRange = NumberRange.new(500, 3400) end)
-	local dist = Instance.new("AudioDistortion"); dist.Level = 0.18
-	if not voiceOut then voiceOut = Instance.new("AudioDeviceOutput"); voiceOut.Player = player; voiceOut.Parent = SoundService end
-	local chain = { tts, eq, dist, voiceOut }
-	for i = 1, 3 do
-		local w = Instance.new("Wire"); w.SourceInstance = chain[i]; w.TargetInstance = chain[i + 1]; w.Parent = chain[i]
-	end
-	tts.Parent = SoundService; eq.Parent = SoundService; dist.Parent = SoundService
-	pcall(function() tts:LoadAsync() end)
-	local len = (tts.TimeLength > 0) and tts.TimeLength or (2 + #text * 0.055)
-	tts:Play()
-	task.delay(len + 1, function() tts:Destroy(); eq:Destroy(); dist:Destroy() end)
-	return len
-end
+---------------------------------------------------------------- voix : enregistrements ElevenLabs (deja filtres comme un haut-parleur de portable)
+local CALL = { CALL_FR = 70606291523377, CALL_EN = 108152439396657 }
 
 ---------------------------------------------------------------- fin / nettoyage
 local function finish()
@@ -228,6 +212,7 @@ local function finish()
 	local hum = c and c:FindFirstChildOfClass("Humanoid"); if hum then camera.CameraSubject = hum end
 	for g in pairs(hidden) do if g.Parent then g.Enabled = true end end
 	hidden = {}
+	if savedExposure then game.Lighting.ExposureCompensation = savedExposure; savedExposure = nil end
 	player:SetAttribute("Intro", nil)
 	-- le camescope s'allume : neige puis image
 	if gui then
@@ -280,6 +265,7 @@ local function run()
 	end)
 
 	SoundService.AmbientReverb = Enum.ReverbType.Room
+	savedExposure = game.Lighting.ExposureCompensation; game.Lighting.ExposureCompensation = 0.7
 	local rain = snd(SND.rain, 0, true); rain:SetAttribute("Intro", true); fade(rain, 3, 0.45)
 	local tick = snd(SND.tick, 0.12, true); tick:SetAttribute("Intro", true)
 	W(1)
@@ -329,13 +315,17 @@ local function run()
 	local t3 = os.clock()
 	task.spawn(function() while playing and os.clock() - t3 < 14 do shot = ease(c0, c1, (os.clock() - t3) / 3) * CFrame.new(0, 0, -(os.clock() - t3) * 0.02); task.wait() end end)
 	fade(rain, 1.5, 0.25)
-	for i, line in ipairs(T("lines")) do
+	W(0.4)
+	local call = snd(CALL[T("callId")], 1.1); call:SetAttribute("Intro", true)
+	local tc = os.clock()
+	local lines = T("lines")
+	for i, line in ipairs(lines) do
 		if skipped then break end
-		W(line[2])
+		W(line[2] - (os.clock() - tc))
 		sub.Text = line[1]; sub.TextTransparency = 0
-		local len = voice(line[1], "1")
-		W(len + 0.15)
-		TweenService:Create(sub, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		local nxt = lines[i + 1] and lines[i + 1][2] or T("callLen")
+		W(nxt - 0.25 - (os.clock() - tc))
+		TweenService:Create(sub, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
 	end
 	local hang = snd(SND.beep, 0.3, false, 0.6); hang:SetAttribute("Intro", true)
 	W(1)
