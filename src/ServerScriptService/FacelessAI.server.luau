@@ -25,6 +25,9 @@ local CFG = {
 	near = 9,             -- trop pres : il sent
 	killRange = 4.2,
 	forget = 6,
+	secondAt = 6,         -- 6 joueurs ou plus : 2e monstre
+	secondTapes = 3,      -- il arrive a la 3e cassette...
+	secondDelay = 240,    -- ...ou au plus tard 4 min apres le premier
 }
 local SND = { scream = 113309977574893, growl = { 9114628620, 9114630281, 9114628818 }, crack = { 9113542694, 9113544629 }, wet = 9113821695, breath = 2643071410 }
 
@@ -212,6 +215,8 @@ local function headTop(char, head)
 end
 
 local function kill(mon, victim, map)
+	if victim.c:GetAttribute("Grabbed") then return end -- deja attrape par l'autre monstre
+	victim.c:SetAttribute("Grabbed", true)
 	mon.state = "kill"
 	local m, mh, mhrp = mon.model, mon.hum, mon.hrp
 	local char, hum, hrp = victim.c, victim.hum, victim.hrp
@@ -375,6 +380,7 @@ local function moveTo(mon, target, retry)
 	end
 end
 
+local spawnOne
 local function run(map)
 	-- il se reveille quand on touche aux cassettes (ou au bout d'un moment)
 	local limit = workspace:GetAttribute("FacelessSpawnDelay") or CFG.spawnDelay   -- attribut de test
@@ -389,12 +395,31 @@ local function run(map)
 	if not map.Parent then return end
 	local list = cells(map)
 	if #list == 0 then return end
-	-- apparait dans la galerie la plus eloignee des joueurs
+	local mons = {}
+	-- grosse equipe (6 joueurs ou plus) : un deuxieme Sans-Visage se reveille plus tard
+	if #playersIn(map) >= (workspace:GetAttribute("FacelessSecondAt") or CFG.secondAt) then -- attribut de test
+		task.spawn(function()
+			local t1 = os.clock()
+			while map.Parent and os.clock() - t1 < CFG.secondDelay and (map:GetAttribute("Tapes") or 0) < CFG.secondTapes do task.wait(0.5) end
+			if not map.Parent or #playersIn(map) == 0 then return end
+			for _, p in ipairs(Players:GetPlayers()) do
+				if tostring(p:GetAttribute("InMap")) == map.Name:sub(5) then ev:FireClient(p, "Omen") end
+			end
+			task.wait(9)
+			if map.Parent and #playersIn(map) > 0 then spawnOne(map, list, mons) end
+		end)
+	end
+	spawnOne(map, list, mons)
+end
+
+spawnOne = function(map, list, mons)
+	-- apparait dans la galerie la plus eloignee des joueurs (et de l'autre monstre)
 	local ps = playersIn(map)
 	local best, bd = list[1], -1
 	for _, c in ipairs(list) do
 		local d = math.huge
 		for _, v in ipairs(ps) do d = math.min(d, (v.hrp.Position - c).Magnitude) end
+		for _, o in ipairs(mons) do if o.hrp.Parent then d = math.min(d, (o.hrp.Position - c).Magnitude * 1.5) end end
 		if d > bd then best, bd = c, d end
 	end
 	local m = TEMPLATE:Clone()
@@ -412,6 +437,8 @@ local function run(map)
 	m.HumanoidRootPart.Size = Vector3.new(2.2, 2.8, 1.4)
 	m.Parent = map
 	local mon = { model = m, hum = m:FindFirstChildOfClass("Humanoid"), hrp = m:FindFirstChild("HumanoidRootPart"), state = "wander", lastSeen = 0, list = list }
+	table.insert(mons, mon)
+	if #mons > 1 then m.Name = m.Name .. #mons end
 	mon.hrp:SetNetworkOwner(nil)
 	-- animations : demarche de zombie (boiteuse, desarticulee) et attente
 	local animator = mon.hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", mon.hum)
@@ -445,12 +472,14 @@ local function run(map)
 			local eye = (m:FindFirstChild("Head") or mon.hrp).Position
 			local tgt, td = nil, math.huge
 			for _, v in ipairs(ps2) do
+				if v.c:GetAttribute("Grabbed") then continue end
 				local d = (v.hrp.Position - mon.hrp.Position).Magnitude
 				local spd = Vector3.new(v.hrp.AssemblyLinearVelocity.X, 0, v.hrp.AssemblyLinearVelocity.Z).Magnitude
 				local seen = d < CFG.see and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0))
 				local heard = (spd > 13 and d < HEAR) or d < CFG.near
 				if (seen or heard) and d < td then tgt, td = v, d end
 			end
+			if mon.target and mon.target.c:GetAttribute("Grabbed") then mon.state = "wander"; mon.target = nil end
 			if tgt then
 				if mon.state ~= "chase" then sound(m:FindFirstChild("Head") or mon.hrp, pick(SND.growl), 1, 0.7, 90) end
 				mon.state = "chase"; mon.target = tgt; mon.lastSeen = os.clock(); mon.lastPos = tgt.hrp.Position
