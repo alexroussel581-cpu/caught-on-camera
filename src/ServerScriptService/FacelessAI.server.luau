@@ -502,6 +502,13 @@ spawnOne = function(map, list, mons)
 				end
 			elseif mon.state == "wander" then
 				mon.hum.WalkSpeed = WALK
+				-- un bruit dans les galeries (bougies d'Aspairt soufflees...) : il va voir
+				local nt = map:GetAttribute("NoiseT")
+				if nt and nt > (mon.noiseT or 0) then
+					mon.noiseT = nt
+					local np = map:GetAttribute("NoisePos")
+					if np then moveTo(mon, np); mon.hum.WalkSpeed = CHASE end
+				end
 				if not mon.waypoints or not mon.wi or mon.wi > #mon.waypoints then
 					local near = {}
 					for _, c in ipairs(list) do if (c - mon.hrp.Position).Magnitude < 70 then near[#near + 1] = c end end

@@ -32,9 +32,13 @@ local LOGS = {
 }
 local TXT = {
 	en = { goal = "Find the 5 lost tapes. The last one holds the key to the exit grate.", tapes = "TAPES", found = "%s found a tape", key = "Key found! Reach the well and unlock the grate.",
-		locked = "Locked. The key is still down here somewhere. (%d/%d tapes)", unlocked = "%s unlocked the grate", pick = "Pick up", tape = "VHS tape", unlock = "Unlock", grate = "Padlocked grate" },
+		locked = "Locked. The key is still down here somewhere. (%d/%d tapes)", unlocked = "%s unlocked the grate", pick = "Pick up", tape = "VHS tape", unlock = "Unlock", grate = "Padlocked grate", read = "Read", tomb = "Tombstone",
+		aspairt = "« In memory of Philibert Aspairt, lost in this quarry on 3 November 1793, found eleven years later and buried in this same place on 26 April 1804. »",
+		scratch = "Scratched into the base, in fresh marks: « IT WASN'T HIM »" },
 	fr = { goal = "Retrouvez les 5 cassettes perdues. La dernière porte la clé de la grille de sortie.", tapes = "CASSETTES", found = "%s a trouvé une cassette", key = "Clé trouvée ! Rejoignez le puits et ouvrez la grille.",
-		locked = "Cadenassée. La clé est encore quelque part en bas. (%d/%d cassettes)", unlocked = "%s a ouvert la grille", pick = "Ramasser", tape = "Cassette VHS", unlock = "Déverrouiller", grate = "Grille cadenassée" },
+		locked = "Cadenassée. La clé est encore quelque part en bas. (%d/%d cassettes)", unlocked = "%s a ouvert la grille", pick = "Ramasser", tape = "Cassette VHS", unlock = "Déverrouiller", grate = "Grille cadenassée", read = "Lire", tomb = "Pierre tombale",
+		aspairt = "« À la mémoire de Philibert Aspairt, perdu dans cette carrière le 3 novembre 1793, retrouvé onze ans après et inhumé en la même place le 26 avril 1804. »",
+		scratch = "Gratté sur le socle, des traces toutes fraîches : « CE N'ÉTAIT PAS LUI »" },
 }
 local function T(k) return TXT[fr() and "fr" or "en"][k] end
 
@@ -101,6 +105,11 @@ ev.OnClientEvent:Connect(function(kind, a, b, c)
 		task.spawn(show, string.format(T("locked"), a, b), 3.5)
 	elseif kind == "Unlocked" then
 		task.spawn(show, string.format(T("unlocked"), a), 3)
+	elseif kind == "Aspairt" then
+		task.spawn(function()
+			show(T("aspairt"), 3, true)
+			show(T("scratch"), 4, true)
+		end)
 	end
 end)
 
@@ -108,7 +117,8 @@ end)
 PPS.PromptShown:Connect(function(pr)
 	local k = pr:GetAttribute("Kind")
 	if k == "Tape" then pr.ActionText = T("pick"); pr.ObjectText = T("tape")
-	elseif k == "Grate" then pr.ActionText = T("unlock"); pr.ObjectText = T("grate") end
+	elseif k == "Grate" then pr.ActionText = T("unlock"); pr.ObjectText = T("grate")
+	elseif k == "Aspairt" then pr.ActionText = T("read"); pr.ObjectText = T("tomb") end
 end)
 
 -- presages : hurlement lointain, grondement, lampe qui faiblit
