@@ -55,6 +55,8 @@ local function ossuary(parent, cols, pos, d)
 	c.CFrame = CFrame.lookAt(p, p - d) * CFrame.new(0, src.Size.Y / 2 - 0.05, 0)
 	c.Anchored = true; c.CanCollide = false; c.CanTouch = false
 	c.Parent = parent
+	-- deuxieme rang par-dessus : les os montent jusqu'a la voute
+	local top = c:Clone(); top.Name = "C_OssuaryTop"; top.CFrame = c.CFrame * CFrame.new(0, c.Size.Y - 0.06, 0); top.Parent = parent
 	local along = Vector3.new(math.abs(d.Z), 0, math.abs(d.X))
 	collider(cols, along * 8 + Vector3.new(math.abs(d.X), 0, math.abs(d.Z)) * 0.6 + Vector3.new(0, 4.3, 0), CFrame.new(p + Vector3.new(0, 2.15, 0)))
 end

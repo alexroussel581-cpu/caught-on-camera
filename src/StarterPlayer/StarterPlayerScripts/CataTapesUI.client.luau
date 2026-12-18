@@ -96,6 +96,12 @@ local function build()
 	sub.AnchorPoint = Vector2.new(0.5, 1); sub.Position = UDim2.new(0.5, 0, 1, -110); sub.Size = UDim2.new(0.62, 0, 0, 96)
 	sub.Font = Enum.Font.Code; sub.TextSize = 18; sub.TextWrapped = true; sub.TextColor3 = Color3.fromRGB(240, 236, 220)
 	sub.TextStrokeTransparency = 0.4; sub.TextTransparency = 1; sub.Text = ""; sub.Parent = gui
+	-- telephone : sous-titres plus etroits (entre le joystick et les boutons), un peu plus haut
+	local UIS_ = game:GetService("UserInputService")
+	if UIS_.TouchEnabled and not UIS_.KeyboardEnabled then
+		sub.Size = UDim2.new(0.5, 0, 0, 110); sub.Position = UDim2.new(0.5, 0, 1, -150); sub.TextSize = 16
+		objective.Size = UDim2.fromOffset(300, 40); objective.TextSize = 14
+	end
 	local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 14); pad.PaddingRight = UDim.new(0, 14); pad.Parent = sub
 end
 
