@@ -388,7 +388,7 @@ function B.buildReal(data, seed, origin)
 			local dist = math.abs(x - oss[1]) + math.abs(y - oss[2])
 			if isWell then
 				-- rien : le puits reste degage
-			elseif dist <= 3 and t[1]:sub(1, 10) == "C_Straight" then
+			elseif false and dist <= 3 and t[1]:sub(1, 10) == "C_Straight" then   -- murs d'ossements retires (demande du joueur)
 				for _, d in ipairs(closed) do ossuary(props, cols, pos, d) end
 			else
 				dress(props, pos, closed, rng, t[1] == "C_End", true)

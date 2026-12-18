@@ -29,6 +29,14 @@ local CFG = {
 	secondTapes = 3,      -- il arrive a la 3e cassette...
 	secondDelay = 240,    -- ...ou au plus tard 4 min apres le premier
 }
+-- difficulte (attribut Difficulty de la map) : vitesse, ouie, vue, traque, oubli, delai d'apparition
+local DIFF = {
+	easy      = { speed = 0.8,  hear = 0.65, see = 0.8, stalk = 0.6, forget = 0.7, spawn = 1.6 },
+	normal    = { speed = 1,    hear = 1,    see = 1,   stalk = 1,   forget = 1,   spawn = 1 },
+	hard      = { speed = 1.15, hear = 1.3,  see = 1.2, stalk = 1.5, forget = 1.5, spawn = 0.7 },
+	nightmare = { speed = 1.3,  hear = 1.7,  see = 1.4, stalk = 2.5, forget = 2.2, spawn = 0.45 },
+}
+local function diffOf(map) return DIFF[map:GetAttribute("Difficulty") or "normal"] or DIFF.normal end
 local SND = { scream = 113309977574893, growl = { 9114628620, 9114630281, 9114628818 }, crack = { 9113542694, 9113544629 }, wet = 9113821695, breath = 2643071410 }
 
 local function sound(parent, id, vol, pitch, maxd)
@@ -385,9 +393,13 @@ end
 local spawnOne
 local function run(map)
 	-- il se reveille quand on touche aux cassettes (ou au bout d'un moment)
-	local limit = workspace:GetAttribute("FacelessSpawnDelay") or CFG.spawnDelay   -- attribut de test
+	local limit = workspace:GetAttribute("FacelessSpawnDelay") or CFG.spawnDelay * diffOf(map).spawn   -- attribut de test
 	local t0 = os.clock()
-	while map.Parent and os.clock() - t0 < limit and (map:GetAttribute("Tapes") or 0) < 1 do task.wait(0.5) end
+	local tc
+	while map.Parent and os.clock() - t0 < limit and (map:GetAttribute("Tapes") or 0) < 1 do
+		if map:GetAttribute("Collapsed") then tc = tc or os.clock(); if os.clock() - tc > 45 * diffOf(map).spawn then break end end
+		task.wait(0.5)
+	end
 	if not map.Parent then return end
 	-- presages : hurlement lointain, grondement, lampes qui faiblissent, puis il arrive
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -417,12 +429,15 @@ end
 spawnOne = function(map, list, mons)
 	-- apparait dans la galerie la plus eloignee des joueurs (et de l'autre monstre)
 	local ps = playersIn(map)
-	local best, bd = list[1], -1
+	-- pas trop loin (la carte est grande : sinon on ne le croise jamais), pas sous le nez non plus
+	local best, bd = list[1], math.huge
 	for _, c in ipairs(list) do
 		local d = math.huge
 		for _, v in ipairs(ps) do d = math.min(d, (v.hrp.Position - c).Magnitude) end
-		for _, o in ipairs(mons) do if o.hrp.Parent then d = math.min(d, (o.hrp.Position - c).Magnitude * 1.5) end end
-		if d > bd then best, bd = c, d end
+		local other = math.huge
+		for _, o in ipairs(mons) do if o.hrp.Parent then other = math.min(other, (o.hrp.Position - c).Magnitude) end end
+		local score = math.abs(d - 65) + (other < 60 and 200 or 0) + math.random() * 8
+		if d > 45 and score < bd then best, bd = c, score end
 	end
 	local m = TEMPLATE:Clone()
 	-- un peu plus petit et plus etroit : il tient dans les galeries sans que les epaules traversent les murs
@@ -441,7 +456,7 @@ spawnOne = function(map, list, mons)
 	end
 	for _, l in ipairs(map:GetDescendants()) do if l:IsA("TrussPart") then l.CollisionGroup = "Ladder" end end
 	m.Parent = map
-	local mon = { model = m, hum = m:FindFirstChildOfClass("Humanoid"), hrp = m:FindFirstChild("HumanoidRootPart"), state = "wander", lastSeen = 0, list = list }
+	local mon = { model = m, hum = m:FindFirstChildOfClass("Humanoid"), hrp = m:FindFirstChild("HumanoidRootPart"), state = "wander", lastSeen = 0, list = list, born = os.clock() }
 	table.insert(mons, mon)
 	if #mons > 1 then m.Name = m.Name .. #mons end
 	mon.hrp:SetNetworkOwner(nil)
@@ -474,24 +489,59 @@ spawnOne = function(map, list, mons)
 			local ps2 = playersIn(map)
 			-- plus on avance (cassettes trouvees), plus il est rapide et a l'ecoute
 			local k = map:GetAttribute("Tapes") or 0
-			local HEAR, CHASE, BURST, WALK = CFG.hear + k * 4, CFG.chase + k * 0.8, CFG.burst + k * 0.8, CFG.walk + k * 0.4
+			local D = diffOf(map)
+			local HEAR, CHASE, BURST, WALK = (CFG.hear + k * 4) * D.hear, (CFG.chase + k * 0.8) * D.speed, (CFG.burst + k * 0.8) * D.speed, (CFG.walk + k * 0.4) * D.speed
+			local SEE = CFG.see * D.see
 			local eye = (m:FindFirstChild("Head") or mon.hrp).Position
+			-- premiere apparition : il se montre au bout d'une galerie, fixe le joueur, puis repart dans le noir
+			if mon.teaseUntil then
+				if os.clock() < mon.teaseUntil then
+					mon.hum.WalkSpeed = 0; mon.hum:MoveTo(mon.hrp.Position); continue
+				end
+				mon.teaseUntil = nil
+				local far, fd = nil, -1
+				for _, c in ipairs(list) do
+					local dm = (c - mon.hrp.Position).Magnitude
+					local dp = (c - mon.teaseFrom).Magnitude
+					if dm > 30 and dm < 90 and dp > fd then far, fd = c, dp end
+				end
+				if far then moveTo(mon, far) end
+				mon.hum.WalkSpeed = WALK * 1.3
+			elseif not mon.teased and mon.state == "wander" and os.clock() - mon.born > 4 then
+				for _, v in ipairs(ps2) do
+					local d = (v.hrp.Position - mon.hrp.Position).Magnitude
+					if d > 16 and d < 55 and not v.c:GetAttribute("Hidden") and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0)) then
+						local dir = (mon.hrp.Position - v.hrp.Position) * Vector3.new(1, 0, 1)
+						local lv = v.hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
+						if dir.Magnitude > 0 and lv.Magnitude > 0 and lv.Unit:Dot(dir.Unit) > 0.75 then
+							mon.teased = true; mon.teaseUntil = os.clock() + 2.6; mon.ignoreUntil = os.clock() + 20; mon.teaseFrom = v.hrp.Position
+							mon.hum.WalkSpeed = 0; mon.hum:MoveTo(mon.hrp.Position); mon.waypoints = nil
+							mon.hrp.CFrame = CFrame.lookAt(mon.hrp.Position, Vector3.new(v.hrp.Position.X, mon.hrp.Position.Y, v.hrp.Position.Z))
+							sound(m:FindFirstChild("Head") or mon.hrp, pick(SND.growl), 0.9, 0.6, 80)
+							if typeof(v.p) == "Instance" then ev:FireClient(v.p, "Sighting") end
+							break
+						end
+					end
+				end
+				if mon.teaseUntil then continue end
+			end
 			local tgt, td = nil, math.huge
 			for _, v in ipairs(ps2) do
 				if v.c:GetAttribute("Grabbed") then continue end
+				if mon.ignoreUntil and os.clock() < mon.ignoreUntil then continue end   -- il vient de se montrer : il repart
 				-- cache derriere les planches sans avoir ete vu : il ne sait pas ou tu es
 				if v.c:GetAttribute("Hidden") and not v.c:GetAttribute("HideSeen") then continue end
 				local d = (v.hrp.Position - mon.hrp.Position).Magnitude
 				local spd = Vector3.new(v.hrp.AssemblyLinearVelocity.X, 0, v.hrp.AssemblyLinearVelocity.Z).Magnitude
-				local seen = d < CFG.see and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0))
+				local seen = d < SEE and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0))
 				local heard = (spd > 13 and d < HEAR) or d < CFG.near or (v.c:GetAttribute("HideSeen") and d < 70)
 				if (seen or heard) and d < td then tgt, td = v, d end
 			end
 			if mon.target and mon.target.c:GetAttribute("Grabbed") then mon.state = "wander"; mon.target = nil end
 			if tgt then
 				if mon.state ~= "chase" then sound(m:FindFirstChild("Head") or mon.hrp, pick(SND.growl), 1, 0.7, 90) end
-				mon.state = "chase"; mon.target = tgt; mon.lastSeen = os.clock(); mon.lastPos = tgt.hrp.Position
-			elseif mon.state == "chase" and os.clock() - mon.lastSeen > CFG.forget then
+				mon.state = "chase"; mon.target = tgt; mon.lastSeen = os.clock(); mon.lastPos = tgt.hrp.Position; mon.lastContact = os.clock()
+			elseif mon.state == "chase" and os.clock() - mon.lastSeen > CFG.forget * D.forget then
 				mon.state = "wander"; mon.target = nil
 			end
 			-- deplacement
@@ -510,6 +560,10 @@ spawnOne = function(map, list, mons)
 				end
 			elseif mon.state == "wander" then
 				mon.hum.WalkSpeed = WALK
+				-- loin de tout le monde : il presse le pas pour revenir dans le coin
+				local nearest = math.huge
+				for _, v in ipairs(ps2) do nearest = math.min(nearest, (v.hrp.Position - mon.hrp.Position).Magnitude) end
+				if nearest > 70 and nearest < math.huge then mon.hum.WalkSpeed = WALK * 1.7 end
 				-- un bruit dans les galeries (bougies d'Aspairt soufflees...) : il va voir
 				local nt = map:GetAttribute("NoiseT")
 				if nt and nt > (mon.noiseT or 0) then
@@ -523,7 +577,12 @@ spawnOne = function(map, list, mons)
 					-- de temps en temps il se rapproche des joueurs sans les avoir reperes
 					local ps3 = {}
 					for _, v in ipairs(playersIn(map)) do if not v.c:GetAttribute("Hidden") then ps3[#ps3 + 1] = v end end   -- pas ceux qui sont caches
-					if #ps3 > 0 and math.random() < 0.35 then moveTo(mon, ps3[math.random(1, #ps3)].hrp.Position)
+					local since = os.clock() - (mon.lastContact or mon.born or os.clock())
+					local pStalk = math.clamp((0.35 + since / 90) * D.stalk, 0.2, 0.95)
+					if #ps3 > 0 and math.random() < pStalk then
+						-- il fouille AUTOUR du joueur, sans savoir exactement ou il est
+						local a = math.random() * math.pi * 2
+						moveTo(mon, ps3[math.random(1, #ps3)].hrp.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * math.random(6, 16) / math.sqrt(D.stalk))
 					else moveTo(mon, (#near > 0 and near or list)[math.random(1, #(#near > 0 and near or list))]) end
 				end
 			end

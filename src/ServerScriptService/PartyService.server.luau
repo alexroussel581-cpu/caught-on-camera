@@ -86,6 +86,12 @@ local function sanitizeSize(value)
 	return math.clamp(math.floor(n), MIN_SIZE, MAX_SIZE)
 end
 
+local DIFFS = { easy = true, normal = true, hard = true, nightmare = true }
+local function sanitizeDifficulty(value)
+	if type(value) == "string" and DIFFS[value] then return value end
+	return "normal"
+end
+
 local function sanitizeVisibility(value)
 	if type(value) == "string" and VISIBILITIES[value] then
 		return value
@@ -177,6 +183,7 @@ local function snapshot(party)
 		maxSize = party.maxSize,
 		visibility = party.visibility,
 		mapId = party.mapId,
+		difficulty = party.difficulty,
 		starting = party.starting,
 		startAt = party.startAt,
 	}
@@ -204,6 +211,7 @@ function broadcast()
 					maxSize = party.maxSize,
 					visibility = party.visibility,
 					mapId = party.mapId,
+					difficulty = party.difficulty,
 				}
 			end
 		end
@@ -309,7 +317,7 @@ local function launchParty(party)
 	else
 		party.inMap = true
 		party.mapAck = false
-		StartMap:Fire(party.id, party.mapId, table.clone(party.members))
+		StartMap:Fire(party.id, party.mapId, table.clone(party.members), party.difficulty or "normal")
 		-- garde-fou : si MapService ne repond pas, la party redevient disponible
 		task.delay(8, function()
 			if parties[party.id] == party and party.inMap and not party.mapAck then
@@ -381,6 +389,7 @@ function handlers.Create(player, data)
 		maxSize = sanitizeSize(data.maxSize),
 		visibility = sanitizeVisibility(data.visibility),
 		mapId = (type(data.mapId) == "string" and MapConfig.get(data.mapId) and MapConfig.get(data.mapId).available) and data.mapId or MapConfig.Default, -- histoire choisie dans le livre
+		difficulty = sanitizeDifficulty(data.difficulty),
 		banned = {},
 		starting = false,
 		startAt = nil,

@@ -70,3 +70,51 @@ RS:WaitForChild("HideEvent").OnClientEvent:Connect(function(kind, cf)
 	end
 end)
 player.CharacterAdded:Connect(out)
+
+---------------------------------------------------------------- le Sans-Visage : apparition et presence
+local function burst(dur, strength)
+	-- parasites du camescope : un voile de bruit qui claque puis s'eteint
+	local g = Instance.new("ScreenGui"); g.Name = "SightStatic"; g.IgnoreGuiInset = true; g.DisplayOrder = 4; g.Parent = player.PlayerGui
+	local f = Instance.new("ImageLabel"); f.BackgroundTransparency = 1; f.Size = UDim2.new(1, 200, 1, 200); f.Position = UDim2.fromOffset(-100, -100)
+	f.Image = "rbxassetid://137988130041364"; f.ScaleType = Enum.ScaleType.Tile; f.TileSize = UDim2.fromOffset(180, 180); f.ImageTransparency = 1 - strength; f.Parent = g
+	local t0 = os.clock()
+	local c; c = RunService.RenderStepped:Connect(function()
+		local k = (os.clock() - t0) / dur
+		if k >= 1 then c:Disconnect(); g:Destroy(); return end
+		f.Position = UDim2.fromOffset(-math.random(0, 180), -math.random(0, 180))
+		f.ImageTransparency = 1 - strength * (1 - k) * (0.6 + math.random() * 0.4)
+	end)
+end
+RS:WaitForChild("FacelessEvent").OnClientEvent:Connect(function(kind)
+	if kind == "Sighting" then
+		local s = Instance.new("Sound"); s.SoundId = "rbxassetid://1846887425"; s.Volume = 0.9; s.Parent = workspace.CurrentCamera; s:Play()
+		game:GetService("Debris"):AddItem(s, 8)
+		burst(0.9, 0.55)
+		table.insert(shakes, { a = 0.35, dur = 0.8, t0 = os.clock() })
+	end
+end)
+-- coeur qui s'emballe quand il est proche (sans le voir forcement)
+local beat = Instance.new("Sound"); beat.SoundId = "rbxassetid://9043365842"; beat.Looped = true; beat.Volume = 0; beat.Parent = workspace.CurrentCamera
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local near = math.huge
+		local f = workspace:FindFirstChild("ActiveMaps")
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if f and hrp and player:GetAttribute("InMap") and not player:GetAttribute("Dead") then
+			for _, map in ipairs(f:GetChildren()) do
+				for _, m in ipairs(map:GetChildren()) do
+					if m:IsA("Model") and m.Name:sub(1, 8) == "Faceless" then
+						local r = m:FindFirstChild("HumanoidRootPart")
+						if r then near = math.min(near, (r.Position - hrp.Position).Magnitude) end
+					end
+				end
+			end
+		end
+		local k = math.clamp(1 - (near - 10) / 35, 0, 1)
+		if k > 0 and not beat.IsPlaying then beat:Play() end
+		beat.Volume = beat.Volume + (k * 0.85 - beat.Volume) * 0.3
+		beat.PlaybackSpeed = 0.9 + k * 0.5
+		if k == 0 and beat.Volume < 0.02 and beat.IsPlaying then beat:Stop() end
+	end
+end)

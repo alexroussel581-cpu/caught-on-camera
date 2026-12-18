@@ -337,6 +337,10 @@ local function setupFlashlight()
 			local f = math.clamp((d - 2) / 16, 0.15, 1)
 			flashFactor = flashFactor + (f - flashFactor) * 0.2
 			local mul = player:GetAttribute("FlashMul") or 1   -- presages du monstre : la lampe faiblit
+			-- difficulte : la lampe porte moins loin et eclaire moins
+			local vis = ({ easy = { 1.15, 1.1 }, normal = { 1, 1 }, hard = { 0.75, 0.75 }, nightmare = { 0.5, 0.48 } })[player:GetAttribute("Difficulty") or "normal"] or { 1, 1 }
+			mul = mul * vis[1]
+			if flashLight then flashLight.Range = 70 * vis[2] end
 			if flashLight then flashLight.Brightness = 0.85 * flashFactor * mul end
 			for _, l in ipairs(flashExtra) do
 				local base = l:GetAttribute("Base")

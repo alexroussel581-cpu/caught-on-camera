@@ -48,12 +48,16 @@ local TXT = {
 		newexp = "Nouvelle expédition", maxp = "Joueurs max", vis = "Qui peut venir", pub = "Public", fri = "Amis", pri = "Privée",
 		go = "Créer la partie", others = "Expéditions en cours", none = "Personne pour l'instant.\nCrée la tienne, ou attends des amis.",
 		join = "Rejoindre", full = "Complet", code = "CODE", joincode = "Rejoindre avec un code", back = "‹  Retour au livre", host = "Partie de %s",
-		visd_public = "Tout le monde peut rejoindre.", visd_friends = "Seulement tes amis Roblox.", visd_private = "Seulement avec le code." },
+		visd_public = "Tout le monde peut rejoindre.", visd_friends = "Seulement tes amis Roblox.", visd_private = "Seulement avec le code.",
+		diff = "Difficulté", d_easy = "Facile", d_normal = "Normal", d_hard = "Difficile", d_nightmare = "Cauchemar",
+		dd_easy = "Il est lent et sourd. Ta lampe porte loin.", dd_normal = "Comme prévu.", dd_hard = "Il entend mieux, court plus vite. Ta lampe faiblit.", dd_nightmare = "Il te traque de loin. Tu ne vois presque rien." },
 	en = { story = "Story %s", players = "1 to %d players", diff = "Difficulty", open = "Open", soon = "COMING SOON",
 		newexp = "New expedition", maxp = "Max players", vis = "Who can join", pub = "Public", fri = "Friends", pri = "Private",
 		go = "Create party", others = "Expeditions in progress", none = "Nobody yet.\nCreate yours, or wait for friends.",
 		join = "Join", full = "Full", code = "CODE", joincode = "Join with a code", back = "‹  Back to the book", host = "%s's party",
-		visd_public = "Anyone can join.", visd_friends = "Only your Roblox friends.", visd_private = "Only with the code." },
+		visd_public = "Anyone can join.", visd_friends = "Only your Roblox friends.", visd_private = "Only with the code.",
+		diff = "Difficulty", d_easy = "Easy", d_normal = "Normal", d_hard = "Hard", d_nightmare = "Nightmare",
+		dd_easy = "It's slow and half deaf. Your light reaches far.", dd_normal = "As intended.", dd_hard = "It hears better, runs faster. Your light is weaker.", dd_nightmare = "It hunts you from afar. You can barely see." },
 }
 local function T(k, ...) local s = TXT[L()][k] or k; if select("#", ...) > 0 then return string.format(s, ...) end; return s end
 
@@ -132,7 +136,7 @@ local function zall(f, z) for _, d in ipairs(f:GetDescendants()) do if d:IsA("Gu
 local state = { parties = {}, mine = nil }
 local index = 1            -- histoire affichee
 local mode = "story"        -- "story" ou "setup"
-local setup = { maxSize = MapConfig.DefaultPlayers or 4, visibility = "public" }
+local setup = { maxSize = MapConfig.DefaultPlayers or 4, visibility = "public", difficulty = "normal" }
 local partyList            -- frame de la liste (page de droite en mode setup)
 
 local function drawStory()
@@ -170,7 +174,7 @@ local function segment(parent, y, options, current, onPick)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }, row)
 	for _, o in ipairs(options) do
 		local on = o[1] == current
-		local b = new("TextButton", { Size = UDim2.fromOffset(118, 34), Text = o[2], Font = Enum.Font.SpecialElite, TextSize = 16, AutoButtonColor = false,
+		local b = new("TextButton", { Size = UDim2.new(1 / #options, -8, 0, 34), Text = o[2], Font = Enum.Font.SpecialElite, TextSize = 16, AutoButtonColor = false,
 			TextColor3 = on and Color3.fromRGB(240, 230, 210) or INK, BackgroundColor3 = on and Color3.fromRGB(80, 30, 22) or Color3.fromRGB(215, 200, 170), BackgroundTransparency = on and 0.05 or 0.4, BorderSizePixel = 0 }, row)
 		corner(b, 4)
 		b.MouseButton1Click:Connect(function() sound("rbxassetid://9113941308", 0.2); onPick(o[1]) end)
@@ -190,7 +194,7 @@ local function renderParties()
 			local it = new("Frame", { LayoutOrder = n, Size = UDim2.new(1, -6, 0, 56), BackgroundColor3 = Color3.fromRGB(215, 200, 170), BackgroundTransparency = 0.45, BorderSizePixel = 0 }, partyList)
 			corner(it, 4)
 			txt(it, T("host", info.hostName), { Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -140, 0, 26), Font = Enum.Font.Fondamento, TextSize = 21, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
-			txt(it, info.count .. " / " .. info.maxSize .. (info.visibility == "friends" and ("  ·  " .. T("fri")) or ""), { Position = UDim2.fromOffset(10, 30), Size = UDim2.new(1, -140, 0, 20), Font = Enum.Font.SpecialElite, TextSize = 14, TextColor3 = INK2 })
+			txt(it, info.count .. " / " .. info.maxSize .. (info.visibility == "friends" and ("  ·  " .. T("fri")) or "") .. "  ·  " .. T("d_" .. (info.difficulty or "normal")), { Position = UDim2.fromOffset(10, 30), Size = UDim2.new(1, -140, 0, 20), Font = Enum.Font.SpecialElite, TextSize = 14, TextColor3 = INK2 })
 			inkButton(it, full and T("full") or T("join"), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, 36), TextSize = 22,
 				TextColor3 = full and INK2 or RED }, function()
 				if not full then PartyRequest:FireServer("Join", { partyId = info.id }) end
@@ -222,10 +226,14 @@ local function drawSetup()
 	txt(leftC, T("vis"), { Position = UDim2.fromOffset(0, 210), Size = UDim2.new(1, 0, 0, 26), TextSize = 22 })
 	segment(leftC, 244, { { "public", T("pub") }, { "friends", T("fri") }, { "private", T("pri") } }, setup.visibility, function(v) setup.visibility = v; draw() end)
 	txt(leftC, T("visd_" .. setup.visibility), { Position = UDim2.fromOffset(0, 288), Size = UDim2.new(1, 0, 0, 40), Font = Enum.Font.IndieFlower, TextSize = 21, TextColor3 = INK2 })
-	inkButton(leftC, T("go"), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 380), Size = UDim2.fromOffset(280, 50), TextSize = 32 }, function()
-		PartyRequest:FireServer("Create", { maxSize = setup.maxSize, visibility = setup.visibility, mapId = s.mapId })
+	txt(leftC, T("diff"), { Position = UDim2.fromOffset(0, 330), Size = UDim2.new(1, 0, 0, 26), TextSize = 22 })
+	segment(leftC, 362, { { "easy", T("d_easy") }, { "normal", T("d_normal") }, { "hard", T("d_hard") }, { "nightmare", T("d_nightmare") } }, setup.difficulty, function(v) setup.difficulty = v; draw() end)
+	txt(leftC, T("dd_" .. setup.difficulty), { Position = UDim2.fromOffset(0, 400), Size = UDim2.new(1, 0, 0, 30), Font = Enum.Font.IndieFlower, TextSize = 19,
+		TextColor3 = setup.difficulty == "nightmare" and RED or INK2 })
+	inkButton(leftC, T("go"), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 440), Size = UDim2.fromOffset(280, 50), TextSize = 32 }, function()
+		PartyRequest:FireServer("Create", { maxSize = setup.maxSize, visibility = setup.visibility, mapId = s.mapId, difficulty = setup.difficulty })
 	end)
-	inkButton(leftC, T("back"), { Position = UDim2.fromOffset(0, 482), Size = UDim2.fromOffset(240, 36), TextSize = 21, TextColor3 = INK2, TextXAlignment = Enum.TextXAlignment.Left }, function()
+	inkButton(leftC, T("back"), { Position = UDim2.fromOffset(0, 500), Size = UDim2.fromOffset(240, 36), TextSize = 21, TextColor3 = INK2, TextXAlignment = Enum.TextXAlignment.Left }, function()
 		flip(-1, function() mode = "story"; draw() end)
 	end)
 	-- droite : les parties des autres

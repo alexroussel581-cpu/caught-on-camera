@@ -93,7 +93,7 @@ local function spawnCFrameFor(entry, index)
 end
 
 -- clone la map demandée ; offset = décalage en X (0 dans un serveur de partie)
-local function loadMap(partyId, mapId, offsetX, slot)
+local function loadMap(partyId, mapId, offsetX, slot, difficulty)
 	local template = Maps:FindFirstChild(mapId)
 	local spawnsFolder = template and template:FindFirstChild("Spawns")
 	if not template or not spawnsFolder then
@@ -102,6 +102,7 @@ local function loadMap(partyId, mapId, offsetX, slot)
 	end
 	local model = template:Clone()
 	model.Name = "Map_" .. tostring(partyId)
+	model:SetAttribute("Difficulty", difficulty or "normal")   -- facile / normal / difficile / cauchemar
 	if offsetX ~= 0 then
 		model:PivotTo(model:GetPivot() + Vector3.new(offsetX, 0, 0))
 	end
@@ -141,6 +142,7 @@ local function enterPlayer(entry, player, index)
 	entry.index[player.UserId] = index
 	player:SetAttribute("PendingMap", entry.mapId)
 	player:SetAttribute("InMap", entry.partyId)
+	player:SetAttribute("Difficulty", entry.model and entry.model:GetAttribute("Difficulty") or "normal")
 	local char = player.Character or player.CharacterAdded:Wait()
 	local hum = char:WaitForChild("Humanoid")
 	char:WaitForChild("HumanoidRootPart")
@@ -210,7 +212,7 @@ local function failParty(partyId, players)
 	MapEnded:Fire(partyId)
 end
 
-local function launchViaTeleport(partyId, mapId, userIds)
+local function launchViaTeleport(partyId, mapId, userIds, difficulty)
 	local plrs = {}
 	for _, uid in ipairs(userIds) do
 		local p = Players:GetPlayerByUserId(uid)
@@ -235,7 +237,7 @@ local function launchViaTeleport(partyId, mapId, userIds)
 	MapStarted:Fire(partyId) -- accusé de réception pour PartyService
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerAccessCode = accessCode
-	options:SetTeleportData({ mapId = mapId, partyId = partyId, members = userIds })
+	options:SetTeleportData({ mapId = mapId, partyId = partyId, members = userIds, difficulty = difficulty })
 	for _, p in ipairs(plrs) do
 		teleporting[p.UserId] = partyId
 		p:SetAttribute("PendingMap", mapId)
@@ -251,13 +253,13 @@ local function launchViaTeleport(partyId, mapId, userIds)
 	end
 end
 
-local function launchLocally(partyId, mapId, userIds)
+local function launchLocally(partyId, mapId, userIds, difficulty)
 	-- mode test dans Studio : pas de téléportation possible, la map est chargée plus loin dans le même serveur
 	if active[partyId] then
 		return
 	end
 	local slot = takeSlot()
-	local entry = loadMap(partyId, mapId, slot * SLOT_SPACING, slot)
+	local entry = loadMap(partyId, mapId, slot * SLOT_SPACING, slot, difficulty)
 	if not entry then
 		usedSlots[slot] = nil
 		MapEnded:Fire(partyId)
@@ -278,11 +280,11 @@ local function launchLocally(partyId, mapId, userIds)
 end
 
 if not IS_MATCH then
-	StartMap.Event:Connect(function(partyId, mapId, userIds)
+	StartMap.Event:Connect(function(partyId, mapId, userIds, difficulty)
 		if IS_STUDIO then
-			launchLocally(partyId, mapId, userIds)
+			launchLocally(partyId, mapId, userIds, difficulty)
 		else
-			launchViaTeleport(partyId, mapId, userIds)
+			launchViaTeleport(partyId, mapId, userIds, difficulty)
 		end
 	end)
 
@@ -325,7 +327,8 @@ if IS_MATCH then
 			if type(data) == "table" and type(data.mapId) == "string" and MapConfig.get(data.mapId) then
 				mapId = data.mapId
 			end
-			matchEntry = loadMap(game.PrivateServerId ~= "" and game.PrivateServerId or "match", mapId, 0, 0)
+			local diff = type(data) == "table" and type(data.difficulty) == "string" and data.difficulty or "normal"
+			matchEntry = loadMap(game.PrivateServerId ~= "" and game.PrivateServerId or "match", mapId, 0, 0, diff)
 		end
 		if not matchEntry then
 			return
