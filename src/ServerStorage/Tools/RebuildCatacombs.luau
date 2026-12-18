@@ -8,7 +8,7 @@ return function(seed)
 	for _, c in ipairs(map:GetChildren()) do if c.Name ~= "Spawns" then c:Destroy() end end
 	local m, grid, cellPos = B.buildReal(D, seed or 7, Vector3.zero)
 	local e = D.marks.entree
-	local sp = B.addTunnel(m, cellPos, e[1], e[2], 5)
+	local sp = B.addTunnel(m, cellPos, e[1], e[2], 16)
 	for _, x in ipairs(m:GetChildren()) do x.Parent = map end
 	m:Destroy()
 	for i, s in ipairs(map.Spawns:GetChildren()) do s.Position = sp[i] or sp[1] end
