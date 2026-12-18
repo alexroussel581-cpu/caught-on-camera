@@ -33,7 +33,7 @@ local TXT = {
 		},
 		callId = "CALL_FR", callLen = 21.0,
 		place = "Ancienne voie de la Petite Ceinture — 02:47",
-		skip = "Maintenir pour passer",
+		skip = "Maintenir pour passer", storyName = "Histoire I : Les Catacombes", tunnelName = "Petite Ceinture, 02h47",
 	},
 	en = {
 		where = "Paris, 14th arrondissement — night of November 2, 1998",
@@ -48,7 +48,7 @@ local TXT = {
 		},
 		callId = "CALL_EN", callLen = 24.5,
 		place = "Old Petite Ceinture railway — 2:47 AM",
-		skip = "Hold to skip",
+		skip = "Hold to skip", storyName = "Story I: The Catacombs", tunnelName = "Petite Ceinture, 2:47 AM",
 	},
 }
 local function T(k) return TXT[fr() and "fr" or "en"][k] end
@@ -196,6 +196,33 @@ end
 ---------------------------------------------------------------- voix : enregistrements ElevenLabs (deja filtres comme un haut-parleur de portable)
 local CALL = { CALL_FR = 70606291523377, CALL_EN = 108152439396657 }
 
+---------------------------------------------------------------- ecrans de chargement (cassette VHS) : avant l'histoire, puis avant le tunnel
+local LS = require(game:GetService("ReplicatedFirst"):WaitForChild("LoadingScreen"))
+local CP = game:GetService("ContentProvider")
+local function loading(name, preload, minT, streamAt)
+	-- une cassette deja a l'ecran (arrivee par teleportation) : on attend qu'elle se ferme
+	if LS.get() then
+		local t = os.clock()
+		while LS.get() and os.clock() - t < 30 do task.wait(0.1) end
+		return
+	end
+	local lang = (string.sub(player.LocaleId, 1, 2) == "fr") and "fr" or "en"
+	LS.show({ lang = lang, mapName = name }); LS.setName(name)
+	local t0 = os.clock()
+	local done = false
+	task.spawn(function()
+		if streamAt then pcall(function() player:RequestStreamAroundAsync(streamAt, 8) end) end
+		if preload and #preload > 0 then pcall(function() CP:PreloadAsync(preload) end) end
+		done = true
+	end)
+	while (not done or os.clock() - t0 < minT) and os.clock() - t0 < 20 do
+		LS.setProgress(math.min(0.95, (os.clock() - t0) / minT * (done and 1 or 0.85)))
+		task.wait(0.1)
+	end
+	LS.setProgress(1)
+	LS.hide()
+end
+
 ---------------------------------------------------------------- fin / nettoyage
 local function finish()
 	if not playing then return end
@@ -213,6 +240,14 @@ local function finish()
 	for g in pairs(hidden) do if g.Parent then g.Enabled = true end end
 	hidden = {}
 	if savedExposure then game.Lighting.ExposureCompensation = savedExposure; savedExposure = nil end
+	-- chargement avant d'apparaitre dans le tunnel (on reste dans le noir pendant ce temps)
+	local mapNow = player:GetAttribute("InMap")
+	if mapNow ~= nil and hrp then
+		local f = workspace:FindFirstChild("ActiveMaps")
+		local map = f and f:FindFirstChild("Map_" .. tostring(mapNow))
+		local tun = map and map:FindFirstChild("Tunnel")
+		pcall(loading, T("tunnelName"), tun and { tun } or {}, 3, hrp.Position)
+	end
 	player:SetAttribute("Intro", nil)
 	-- le camescope s'allume : neige puis image
 	if gui then
@@ -353,7 +388,10 @@ local function check()
 	local id = player:GetAttribute("InMap")
 	if id ~= nil and player:GetAttribute("PendingMap") == "map02" and id ~= lastParty and not playing then
 		lastParty = id
+		player:SetAttribute("Intro", true)   -- les autres scripts attendent la fin de l'intro
 		task.wait(0.5)
+		-- chargement avant l'histoire (la chambre)
+		pcall(loading, T("storyName"), { RS.Intro.Bedroom }, 3.5)
 		local ok, err = pcall(run)
 		if not ok then warn("[Intro] " .. tostring(err)); skipped = true; finish() end
 	elseif id == nil and playing then
