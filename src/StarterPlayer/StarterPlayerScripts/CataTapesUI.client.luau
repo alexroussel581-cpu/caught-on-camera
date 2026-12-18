@@ -36,8 +36,9 @@ local STORY = {
 		arrive = { "02h47. Personne au pont. Juste des traces de boue fraîches qui partent vers un trou dans le mur du tunnel.", "Suis les traces de Léa et Mathis" },
 		crawl = { "Ils sont passés par là. Il va falloir ramper.", "Passe par la chatière" },
 		galleries = { "« Léa ? … Mathis ? »\nRien. Juste l'écho. Le caméscope grésille, comme s'il captait quelque chose.", "Cherche ce qu'ils ont laissé — suis le grésillement" },
+		collapse = { "Un grondement sourd… La chatière s'effondre dans un nuage de poussière.\nOn ne repartira pas par là.", "Trouve une autre sortie — suis le grésillement du caméscope" },
 		tape1 = { "C'est la caméra de Léa. Ils sont descendus sans toi.", "Retrouve les cassettes de Léa" },
-		tape3 = { "Quelque chose rôde dans les galeries. Ne cours pas : il entend.", nil },
+		tape3 = { "Quelque chose rôde dans les galeries. Ne cours pas : il entend.\nS'il te voit, cache-toi derrière les vieilles planches, au fond des culs-de-sac.", nil },
 		key = { "Une clé, scotchée sur la cassette. Un courant d'air froid vient de quelque part...", "Rejoins le puits de sortie — suis le courant d'air" },
 		exit = { "La grille est ouverte. Monte. Vite.", "Monte à l'échelle du puits" },
 		hint_tunnel = { "Le trou est là, au pied du mur du tunnel.", nil },
@@ -50,8 +51,9 @@ local STORY = {
 		arrive = { "2:47 AM. Nobody at the bridge. Just fresh muddy footprints leading to a hole in the tunnel wall.", "Follow Léa and Mathis's tracks" },
 		crawl = { "They went through here. You'll have to crawl.", "Crawl through the gap" },
 		galleries = { "\"Léa? … Mathis?\"\nNothing. Just the echo. The camcorder crackles, as if it's picking something up.", "Find what they left behind — follow the static" },
+		collapse = { "A deep rumble… The crawlspace caves in behind you in a cloud of dust.\nThere's no going back that way.", "Find another way out — follow the camcorder's static" },
 		tape1 = { "It's Léa's camera. They went down without you.", "Find Léa's tapes" },
-		tape3 = { "Something is roaming the tunnels. Don't run: it can hear you.", nil },
+		tape3 = { "Something is roaming the tunnels. Don't run: it can hear you.\nIf it sees you, hide behind the old planks at the end of the dead ends.", nil },
 		key = { "A key, taped to the cassette. A cold draft is coming from somewhere...", "Reach the exit well — follow the draft" },
 		exit = { "The grate is open. Climb. Now.", "Climb the well ladder" },
 		hint_tunnel = { "The hole is right there, at the foot of the tunnel wall.", nil },
@@ -63,11 +65,11 @@ local STORY = {
 }
 local TXT = {
 	en = { goal = "Find the 5 lost tapes. The last one holds the key to the exit grate.", tapes = "TAPES", found = "%s found a tape", key = "Key found! Reach the well and unlock the grate.",
-		locked = "Locked. The key is still down here somewhere. (%d/%d tapes)", unlocked = "%s unlocked the grate", pick = "Pick up", tape = "VHS tape", unlock = "Unlock", grate = "Padlocked grate", read = "Read", tomb = "Tombstone",
+		locked = "Locked. The key is still down here somewhere. (%d/%d tapes)", unlocked = "%s unlocked the grate", pick = "Pick up", tape = "VHS tape", unlock = "Unlock", grate = "Padlocked grate", read = "Read", tomb = "Tombstone", hide = "Hide", leave = "Leave", planks = "Old planks", busy = "Someone's in there",
 		aspairt = "« In memory of Philibert Aspairt, lost in this quarry on 3 November 1793, found eleven years later and buried in this same place on 26 April 1804. »",
 		scratch = "Scratched into the base, in fresh marks: « IT WASN'T HIM »" },
 	fr = { goal = "Retrouvez les 5 cassettes perdues. La dernière porte la clé de la grille de sortie.", tapes = "CASSETTES", found = "%s a trouvé une cassette", key = "Clé trouvée ! Rejoignez le puits et ouvrez la grille.",
-		locked = "Cadenassée. La clé est encore quelque part en bas. (%d/%d cassettes)", unlocked = "%s a ouvert la grille", pick = "Ramasser", tape = "Cassette VHS", unlock = "Déverrouiller", grate = "Grille cadenassée", read = "Lire", tomb = "Pierre tombale",
+		locked = "Cadenassée. La clé est encore quelque part en bas. (%d/%d cassettes)", unlocked = "%s a ouvert la grille", pick = "Ramasser", tape = "Cassette VHS", unlock = "Déverrouiller", grate = "Grille cadenassée", read = "Lire", tomb = "Pierre tombale", hide = "Se cacher", leave = "Sortir", planks = "Vieilles planches", busy = "Quelqu'un est déjà caché",
 		aspairt = "« À la mémoire de Philibert Aspairt, perdu dans cette carrière le 3 novembre 1793, retrouvé onze ans après et inhumé en la même place le 26 avril 1804. »",
 		scratch = "Gratté sur le socle, des traces toutes fraîches : « CE N'ÉTAIT PAS LUI »" },
 }
@@ -221,7 +223,22 @@ PPS.PromptShown:Connect(function(pr)
 	local k = pr:GetAttribute("Kind")
 	if k == "Tape" then pr.ActionText = T("pick"); pr.ObjectText = T("tape")
 	elseif k == "Grate" then pr.ActionText = T("unlock"); pr.ObjectText = T("grate")
-	elseif k == "Aspairt" then pr.ActionText = T("read"); pr.ObjectText = T("tomb") end
+	elseif k == "Aspairt" then pr.ActionText = T("read"); pr.ObjectText = T("tomb")
+	elseif k == "Hide" then
+		local mine = player:GetAttribute("Hiding")
+		pr.ActionText = mine and T("leave") or T("hide")
+		pr.ObjectText = (pr:GetAttribute("Busy") and not mine) and T("busy") or T("planks")
+	end
+end)
+-- cachette : le texte de l'invite suit l'etat (entrer / sortir)
+player:GetAttributeChangedSignal("Hiding"):Connect(function()
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d:GetAttribute("Kind") == "Hide" then
+			local mine = player:GetAttribute("Hiding")
+			d.ActionText = mine and T("leave") or T("hide")
+			d.ObjectText = (d:GetAttribute("Busy") and not mine) and T("busy") or T("planks")
+		end
+	end
 end)
 
 -- presages : hurlement lointain, grondement, lampe qui faiblit

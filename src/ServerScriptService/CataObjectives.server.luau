@@ -56,6 +56,9 @@ local function placeTapes(map)
 			if wl and (Vector3.new(wl.Position.X, p.Y, wl.Position.Z) - p).Magnitude < 14 then ok = false end
 			local asp = map:FindFirstChild("Aspairt", true)
 			if asp and asp:IsA("Model") and (asp:GetPivot().Position - p).Magnitude < 8 then ok = false end -- la tombe d'Aspairt reste a part
+			-- pas derriere les planches d'une cachette
+			local hides = map:FindFirstChild("Hides")
+			if hides then for _, h in ipairs(hides:GetChildren()) do if h:FindFirstChild("Front") and (h.Front.Position - p).Magnitude < 7 then ok = false end end end
 			if ok then cand[#cand + 1] = g end
 		end
 	end

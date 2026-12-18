@@ -217,6 +217,8 @@ end
 local function kill(mon, victim, map)
 	if victim.c:GetAttribute("Grabbed") then return end -- deja attrape par l'autre monstre
 	victim.c:SetAttribute("Grabbed", true)
+	-- il l'arrache de sa cachette
+	pcall(function() game.ServerStorage.HideRelease:Invoke(victim.c) end)
 	mon.state = "kill"
 	local m, mh, mhrp = mon.model, mon.hum, mon.hrp
 	local char, hum, hrp = victim.c, victim.hum, victim.hrp
@@ -477,10 +479,12 @@ spawnOne = function(map, list, mons)
 			local tgt, td = nil, math.huge
 			for _, v in ipairs(ps2) do
 				if v.c:GetAttribute("Grabbed") then continue end
+				-- cache derriere les planches sans avoir ete vu : il ne sait pas ou tu es
+				if v.c:GetAttribute("Hidden") and not v.c:GetAttribute("HideSeen") then continue end
 				local d = (v.hrp.Position - mon.hrp.Position).Magnitude
 				local spd = Vector3.new(v.hrp.AssemblyLinearVelocity.X, 0, v.hrp.AssemblyLinearVelocity.Z).Magnitude
 				local seen = d < CFG.see and los(map, eye, v.hrp.Position + Vector3.new(0, 1.5, 0))
-				local heard = (spd > 13 and d < HEAR) or d < CFG.near
+				local heard = (spd > 13 and d < HEAR) or d < CFG.near or (v.c:GetAttribute("HideSeen") and d < 70)
 				if (seen or heard) and d < td then tgt, td = v, d end
 			end
 			if mon.target and mon.target.c:GetAttribute("Grabbed") then mon.state = "wander"; mon.target = nil end
@@ -517,7 +521,8 @@ spawnOne = function(map, list, mons)
 					local near = {}
 					for _, c in ipairs(list) do if (c - mon.hrp.Position).Magnitude < 70 then near[#near + 1] = c end end
 					-- de temps en temps il se rapproche des joueurs sans les avoir reperes
-					local ps3 = playersIn(map)
+					local ps3 = {}
+					for _, v in ipairs(playersIn(map)) do if not v.c:GetAttribute("Hidden") then ps3[#ps3 + 1] = v end end   -- pas ceux qui sont caches
 					if #ps3 > 0 and math.random() < 0.35 then moveTo(mon, ps3[math.random(1, #ps3)].hrp.Position)
 					else moveTo(mon, (#near > 0 and near or list)[math.random(1, #(#near > 0 and near or list))]) end
 				end
