@@ -1,6 +1,7 @@
 -- Place les cachettes (planches de cataphiles) au fond de culs-de-sac de map02.
 -- Studio, mode Edit : require(clone)(boardsTemplate?, rayColliders) ; relancer remplace les anciennes.
 -- rayColliders : les Colliders d'une copie de la map posee dans workspace (les rayons ne voient pas ServerStorage).
+-- planches : ServerStorage.Assets.Imports.HIDE.P_HideBoards (asset 99801672720583, Blender P_HideBoards.glb)
 -- Chaque cachette : Model "Hide" { Boards (mesh), Front (invite), Inside (ou se tient le joueur) } + mur invisible "HideCol".
 return function(boards, rayColliders)
 	local map = game.ServerStorage.Maps.map02

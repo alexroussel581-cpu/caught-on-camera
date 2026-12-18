@@ -41,9 +41,16 @@ local function out()
 		task.delay(0.7, function() if gui then gui:Destroy(); gui = nil end end)
 	end
 end
-RS:WaitForChild("HideEvent").OnClientEvent:Connect(function(kind)
+RS:WaitForChild("HideEvent").OnClientEvent:Connect(function(kind, cf)
 	if kind == "In" then
 		out()
+		-- on se retourne : on regarde la galerie a travers les planches
+		if cf then
+			task.defer(function()
+				local cam = workspace.CurrentCamera
+				cam.CFrame = CFrame.lookAt(cam.CFrame.Position, cam.CFrame.Position + cf.LookVector)
+			end)
+		end
 		gui = Instance.new("ScreenGui"); gui.Name = "HideVeil"; gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false; gui.DisplayOrder = 3
 		veil = Instance.new("ImageLabel"); veil.BackgroundTransparency = 1; veil.Size = UDim2.fromScale(1, 1)
 		veil.Image = "rbxasset://textures/ui/TopBar/WhiteOverlayAsset.png"
