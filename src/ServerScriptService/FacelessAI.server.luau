@@ -423,9 +423,13 @@ spawnOne = function(map, list, mons)
 		if d > bd then best, bd = c, d end
 	end
 	local m = TEMPLATE:Clone()
+	-- un peu plus petit et plus etroit : il tient dans les galeries sans que les epaules traversent les murs
+	pcall(function() m:ScaleTo(0.8) end)
+	m.HumanoidRootPart.Size = Vector3.new(1.8, m.HumanoidRootPart.Size.Y, 1.1)
 	-- on place le HumanoidRootPart (pas le pivot du modele) a la bonne hauteur
 	local off = m:GetPivot():ToObjectSpace(m.HumanoidRootPart.CFrame)
-	m:PivotTo(CFrame.new(best + Vector3.new(0, 5.6, 0)) * off:Inverse())
+	local hum0 = m:FindFirstChildOfClass("Humanoid")
+	m:PivotTo(CFrame.new(best + Vector3.new(0, hum0.HipHeight + m.HumanoidRootPart.Size.Y / 2 + 0.2, 0)) * off:Inverse())
 	-- seules les jambes/le bassin touchent les murs : le buste (bras ecartes) passerait pas dans les galeries de 4 studs
 	for _, p in ipairs(m:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -434,29 +438,29 @@ spawnOne = function(map, list, mons)
 		end
 	end
 	for _, l in ipairs(map:GetDescendants()) do if l:IsA("TrussPart") then l.CollisionGroup = "Ladder" end end
-	m.HumanoidRootPart.Size = Vector3.new(2.2, 2.8, 1.4)
 	m.Parent = map
 	local mon = { model = m, hum = m:FindFirstChildOfClass("Humanoid"), hrp = m:FindFirstChild("HumanoidRootPart"), state = "wander", lastSeen = 0, list = list }
 	table.insert(mons, mon)
 	if #mons > 1 then m.Name = m.Name .. #mons end
 	mon.hrp:SetNetworkOwner(nil)
-	-- animations : demarche de zombie (boiteuse, desarticulee) et attente
+	-- animations : marche voutee bras le long du corps, attente qui respire, course saccadee
 	local animator = mon.hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", mon.hum)
-	local function anim(id) local a = Instance.new("Animation"); a.AnimationId = "rbxassetid://" .. id; return animator:LoadAnimation(a) end
-	local okW, walkT = pcall(anim, 616168032)
-	local okI, idleT = pcall(anim, 616158929)
-	if okI then idleT.Looped = true; idleT.Name = "Idle"; idleT:Play(); mon.tracks = { idleT } end
-	if okW then
-		walkT.Looped = true
-		mon.hum.Running:Connect(function(speed)
-			if speed > 0.5 then
-				if not walkT.IsPlaying then walkT:Play(0.2) end
-				walkT:AdjustSpeed(math.clamp(speed / 8, 0.6, 2.2))
-			else
-				if walkT.IsPlaying then walkT:Stop(0.25) end
-			end
-		end)
-	end
+	local function anim(id, prio) local a = Instance.new("Animation"); a.AnimationId = "rbxassetid://" .. id; local t = animator:LoadAnimation(a); t.Looped = true; t.Priority = prio; return t end
+	local okW, walkT = pcall(anim, 103494213554220, Enum.AnimationPriority.Movement)
+	local okR, runT = pcall(anim, 88041724357136, Enum.AnimationPriority.Movement)
+	local okI, idleT = pcall(anim, 104731981708851, Enum.AnimationPriority.Idle)
+	if okI then idleT.Name = "Idle"; idleT:Play(); mon.tracks = { idleT } end
+	if not okW then walkT = nil end
+	if not okR then runT = walkT end
+	mon.hum.Running:Connect(function(speed)
+		if mon.state == "kill" then return end
+		local want = (speed > 13 and runT) or (speed > 0.5 and walkT) or nil
+		for _, t in ipairs({ walkT, runT }) do if t and t ~= want and t.IsPlaying then t:Stop(0.3) end end
+		if want then
+			if not want.IsPlaying then want:Play(0.3) end
+			want:AdjustSpeed(want == runT and math.clamp(speed / 18, 0.75, 1.5) or math.clamp(speed / 6, 0.6, 1.6))
+		end
+	end)
 	-- souffle permanent tres bas
 	local br = Instance.new("Sound"); br.SoundId = "rbxassetid://" .. SND.breath; br.Looped = true; br.Volume = 0.35; br.PlaybackSpeed = 0.55
 	br.RollOffMode = Enum.RollOffMode.InverseTapered; br.RollOffMinDistance = 4; br.RollOffMaxDistance = 40; br.Parent = m:FindFirstChild("Head") or mon.hrp; br:Play()
@@ -497,7 +501,7 @@ spawnOne = function(map, list, mons)
 					jerk -= dt
 					if jerk <= 0 then
 						jerk = math.random(6, 14) / 10
-						mon.hum.WalkSpeed = (math.random() < 0.2) and 0 or ((math.random() < 0.35) and BURST or CHASE)
+						mon.hum.WalkSpeed = (math.random() < 0.08) and CHASE * 0.45 or ((math.random() < 0.35) and BURST or CHASE)   -- a-coups, sans s'arreter net (ca faisait bugge)
 					end
 				end
 			elseif mon.state == "wander" then
